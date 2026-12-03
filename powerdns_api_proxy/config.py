@@ -11,6 +11,7 @@ from yaml import safe_load
 from powerdns_api_proxy.exceptions import (
     MetricsNotAllowedException,
     NotAuthorizedException,
+    ZoneAttributeNotAllowedException,
 )
 from powerdns_api_proxy.logging import logger
 from powerdns_api_proxy.models import (
@@ -130,6 +131,30 @@ def check_pdns_zone_allowed(environment: ProxyConfigEnvironment, zone: str) -> b
 def check_pdns_zone_admin(environment: ProxyConfigEnvironment, zone: str) -> bool:
     entry = environment.get_zone_entry(zone)
     return entry is not None and entry.admin
+
+
+def enforce_zone_attrs(zone: ProxyConfigZone, payload: dict) -> None:
+    """Force the zone attributes that the environment fixes on the payload.
+
+    `kind`, `account` and `catalog` are forwarded to PowerDNS by the create and
+    update handlers. If the matching zone entry pins one of them, the client
+    value is replaced by the configured value so the zone always lands in the
+    context the environment is allowed to manage.
+
+    `Slave` zones make PowerDNS run AXFR against the configured `masters`, so
+    they are only accepted when the zone entry names them.
+    """
+    for attr in ("kind", "account", "catalog"):
+        configured = getattr(zone, attr)
+        if configured:
+            payload[attr] = configured
+
+    if str(payload.get("kind", "Native")).lower() == "slave":
+        if not zone.masters:
+            raise ZoneAttributeNotAllowedException(
+                "Slave zones require 'masters' in the configuration"
+            )
+        payload["masters"] = zone.masters
 
 
 def check_pdns_search_allowed(

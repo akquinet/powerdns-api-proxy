@@ -730,6 +730,269 @@ def test_create_zone(zones, expected):
         upstream.post.assert_awaited_once()
 
 
+def _post_zone_payload(config_obj: ProxyConfig, payload: dict, upstream: AsyncMock):
+    with (
+        patch("powerdns_api_proxy.proxy.config", config_obj),
+        patch("powerdns_api_proxy.proxy.pdns", upstream),
+    ):
+        return client.post(
+            "/api/v1/servers/localhost/zones",
+            headers={"X-API-Key": dummy_proxy_environment_token},
+            json=payload,
+        )
+
+
+def _put_zone_payload(
+    config_obj: ProxyConfig, zone: str, payload: dict, upstream: AsyncMock
+):
+    with (
+        patch("powerdns_api_proxy.proxy.config", config_obj),
+        patch("powerdns_api_proxy.proxy.pdns", upstream),
+    ):
+        return client.put(
+            f"/api/v1/servers/localhost/zones/{zone}",
+            headers={"X-API-Key": dummy_proxy_environment_token},
+            json=payload,
+        )
+
+
+def test_create_zone_forces_configured_account():
+    upstream = AsyncMock()
+    upstream.post = AsyncMock(return_value=_FakeUpstreamResponse({}, status=201))
+    config = _config(
+        ProxyConfigZone(name="new.example.com.", account="tenant-a", admin=True)
+    )
+    answer = _post_zone_payload(
+        config,
+        {"name": "new.example.com.", "account": "tenant-b", "kind": "Native"},
+        upstream,
+    )
+    assert answer.status_code == 201
+    assert upstream.post.await_args.args[1]["account"] == "tenant-a"
+
+
+def test_create_zone_forces_configured_kind():
+    upstream = AsyncMock()
+    upstream.post = AsyncMock(return_value=_FakeUpstreamResponse({}, status=201))
+    config = _config(
+        ProxyConfigZone(name="new.example.com.", kind="Master", admin=True)
+    )
+    answer = _post_zone_payload(
+        config,
+        {"name": "new.example.com.", "kind": "Native"},
+        upstream,
+    )
+    assert answer.status_code == 201
+    assert upstream.post.await_args.args[1]["kind"] == "Master"
+
+
+def test_create_zone_rejects_slave_without_masters():
+    upstream = AsyncMock()
+    config = _config(ProxyConfigZone(name="new.example.com.", admin=True))
+    answer = _post_zone_payload(
+        config,
+        {
+            "name": "new.example.com.",
+            "kind": "Slave",
+            "masters": ["attacker.example.net"],
+        },
+        upstream,
+    )
+    assert answer.status_code == 400
+    assert answer.json() == {
+        "error": "Slave zones require 'masters' in the configuration"
+    }
+    upstream.post.assert_not_awaited()
+
+
+def test_create_zone_forces_configured_catalog():
+    upstream = AsyncMock()
+    upstream.post = AsyncMock(return_value=_FakeUpstreamResponse({}, status=201))
+    config = _config(
+        ProxyConfigZone(
+            name="new.example.com.",
+            catalog="catalog.example.com.",
+            admin=True,
+        )
+    )
+    answer = _post_zone_payload(
+        config,
+        {
+            "name": "new.example.com.",
+            "kind": "Native",
+            "catalog": "other.example.com.",
+        },
+        upstream,
+    )
+    assert answer.status_code == 201
+    assert upstream.post.await_args.args[1]["catalog"] == "catalog.example.com."
+
+
+def test_create_zone_rejects_configured_slave_without_masters():
+    upstream = AsyncMock()
+    config = _config(ProxyConfigZone(name="new.example.com.", kind="Slave", admin=True))
+    answer = _post_zone_payload(
+        config,
+        {
+            "name": "new.example.com.",
+            "kind": "Slave",
+            "masters": ["attacker.example.net"],
+        },
+        upstream,
+    )
+    assert answer.status_code == 400
+    assert answer.json() == {
+        "error": "Slave zones require 'masters' in the configuration"
+    }
+    upstream.post.assert_not_awaited()
+
+
+def test_create_zone_allows_slave_with_configured_masters():
+    upstream = AsyncMock()
+    upstream.post = AsyncMock(return_value=_FakeUpstreamResponse({}, status=201))
+    config = _config(
+        ProxyConfigZone(
+            name="new.example.com.",
+            kind="Slave",
+            masters=["pdns-master.example.net"],
+            admin=True,
+        )
+    )
+    answer = _post_zone_payload(
+        config,
+        {
+            "name": "new.example.com.",
+            "kind": "Slave",
+            "masters": ["attacker.example.net"],
+        },
+        upstream,
+    )
+    assert answer.status_code == 201
+    assert upstream.post.await_args.args[1]["kind"] == "Slave"
+    assert upstream.post.await_args.args[1]["masters"] == ["pdns-master.example.net"]
+
+
+def test_update_zone_forces_configured_account():
+    upstream = AsyncMock()
+    upstream.get = AsyncMock(
+        return_value=_FakeUpstreamResponse(
+            {"name": "new.example.com.", "account": "tenant-a"}
+        )
+    )
+    upstream.put = AsyncMock(return_value=_FakeUpstreamResponse("", status=204))
+    config = _config(
+        ProxyConfigZone(name="new.example.com.", account="tenant-a", admin=True)
+    )
+    answer = _put_zone_payload(
+        config,
+        "new.example.com.",
+        {"name": "new.example.com.", "account": "tenant-b"},
+        upstream,
+    )
+    assert answer.status_code == 204
+    assert upstream.put.await_args.kwargs["payload"]["account"] == "tenant-a"
+
+
+def test_update_zone_forces_configured_masters():
+    upstream = AsyncMock()
+    upstream.get = AsyncMock(
+        return_value=_FakeUpstreamResponse(
+            {
+                "name": "new.example.com.",
+                "kind": "Slave",
+                "masters": ["192.0.2.1"],
+            }
+        )
+    )
+    upstream.put = AsyncMock(return_value=_FakeUpstreamResponse("", status=204))
+    config = _config(
+        ProxyConfigZone(
+            name="new.example.com.",
+            kind="Slave",
+            masters=["192.0.2.1"],
+            admin=True,
+        )
+    )
+    answer = _put_zone_payload(
+        config,
+        "new.example.com.",
+        {
+            "name": "new.example.com.",
+            "kind": "Slave",
+            "masters": ["198.51.100.1"],
+        },
+        upstream,
+    )
+    assert answer.status_code == 204
+    assert upstream.put.await_args.kwargs["payload"]["masters"] == ["192.0.2.1"]
+
+
+def test_update_zone_rejects_configured_slave_without_masters():
+    upstream = AsyncMock()
+    upstream.get = AsyncMock(
+        return_value=_FakeUpstreamResponse(
+            {"name": "new.example.com.", "kind": "Slave"}
+        )
+    )
+    config = _config(ProxyConfigZone(name="new.example.com.", kind="Slave", admin=True))
+    answer = _put_zone_payload(
+        config,
+        "new.example.com.",
+        {
+            "name": "new.example.com.",
+            "kind": "Slave",
+            "masters": ["attacker.example.net"],
+        },
+        upstream,
+    )
+    assert answer.status_code == 400
+    assert answer.json() == {
+        "error": "Slave zones require 'masters' in the configuration"
+    }
+    upstream.put.assert_not_awaited()
+
+
+def test_update_zone_rejects_slave_without_masters():
+    upstream = AsyncMock()
+    config = _config(ProxyConfigZone(name="new.example.com.", admin=True))
+    answer = _put_zone_payload(
+        config,
+        "new.example.com.",
+        {
+            "name": "new.example.com.",
+            "kind": "Slave",
+            "masters": ["attacker.example.net"],
+        },
+        upstream,
+    )
+    assert answer.status_code == 400
+    assert answer.json() == {
+        "error": "Slave zones require 'masters' in the configuration"
+    }
+    upstream.put.assert_not_awaited()
+
+
+def test_update_zone_forces_configured_kind():
+    upstream = AsyncMock()
+    upstream.get = AsyncMock(
+        return_value=_FakeUpstreamResponse(
+            {"name": "new.example.com.", "kind": "Master"}
+        )
+    )
+    upstream.put = AsyncMock(return_value=_FakeUpstreamResponse("", status=204))
+    config = _config(
+        ProxyConfigZone(name="new.example.com.", kind="Master", admin=True)
+    )
+    answer = _put_zone_payload(
+        config,
+        "new.example.com.",
+        {"name": "new.example.com.", "kind": "Slave"},
+        upstream,
+    )
+    assert answer.status_code == 204
+    assert upstream.put.await_args.kwargs["payload"]["kind"] == "Master"
+
+
 @pytest.mark.parametrize(
     (
         "zones",

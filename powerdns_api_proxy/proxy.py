@@ -31,6 +31,7 @@ from powerdns_api_proxy.config import (
     check_pdns_zone_allowed,
     dependency_check_token_defined,
     dependency_metrics_proxy_enabled,
+    enforce_zone_attrs,
     ensure_rrsets_request_allowed,
     get_environment_for_token,
     get_only_pdns_zones_allowed,
@@ -473,6 +474,9 @@ async def create_zone(request: Request, server_id: str, X_API_Key: str = Header(
         raise ZoneNotAllowedException()
     if not check_pdns_zone_admin(environment, payload["name"]):
         raise ZoneAdminNotAllowedException()
+    zone = environment.get_zone_entry(payload["name"])
+    if zone is not None:
+        enforce_zone_attrs(zone, payload)
     resp = await pdns.post(f"/api/v1/servers/{server_id}/zones", payload)
     pdns_response = await handle_pdns_response(resp)
     status_code = pdns_response.raise_for_error()
@@ -523,9 +527,10 @@ async def update_zone_metadata(
     zone = await enforce_zone_attr_filters(environment, server_id, zone_id)
     if not zone.admin:
         raise ZoneAdminNotAllowedException()
+    payload = await request.json()
+    enforce_zone_attrs(zone, payload)
     resp = await pdns.put(
-        f"/api/v1/servers/{server_id}/zones/{zone_id}",
-        payload=await request.json(),
+        f"/api/v1/servers/{server_id}/zones/{zone_id}", payload=payload
     )
     pdns_response = await handle_pdns_response(resp)
     status_code = pdns_response.raise_for_error()

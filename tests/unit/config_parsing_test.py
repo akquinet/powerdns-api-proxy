@@ -93,19 +93,23 @@ def test_zone_attributes_from_yaml():
         ENV_PREFIX
         + """    zones:
       - name: "example.com"
-        kind: "Master"
+        kind: "Slave"
         account: "public"
         catalog: "default-catalog.invalid"
+        masters:
+          - master1.example.net
       - name: "other.example.com"
 """
     )
     zones = config.environments[0].zones
-    assert zones[0].kind == "Master"
+    assert zones[0].kind == "Slave"
     assert zones[0].account == "public"
     assert zones[0].catalog == "default-catalog.invalid"
+    assert zones[0].masters == ["master1.example.net"]
     assert zones[1].kind == ""
     assert zones[1].account == ""
     assert zones[1].catalog == ""
+    assert zones[1].masters == []
 
 
 def test_attribute_only_zone_from_yaml():

@@ -19,6 +19,12 @@ class ZoneReadOnlyException(HTTPException):
         self.detail = "Zone is read only"
 
 
+class ZoneAttributeNotAllowedException(HTTPException):
+    def __init__(self, detail: str):
+        self.status_code = 400
+        self.detail = detail
+
+
 class RecordNotAllowedException(HTTPException):
     def __init__(self):
         self.status_code = 403

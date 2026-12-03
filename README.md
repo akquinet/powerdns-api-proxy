@@ -362,10 +362,26 @@ environments:
 | `kind` | `""` | Filter by upstream zone kind (`Master`, `Slave`, `Native`, `Producer`, `Consumer`); case-insensitive |
 | `account` | `""` | Filter by upstream zone account (exact match) |
 | `catalog` | `""` | Filter by upstream catalog zone (trailing dot optional) |
+| `masters` | `[]` | Trusted upstream servers for a `Slave` zone; required to create or replace one |
 | `services.acme` | see above | Allow ACME challenge records |
 
 `all_records` is not configured directly: it is enabled automatically when a
 zone lists neither `records` nor `regex_records`.
+
+The create and update zone endpoints force `kind`, `account` and `catalog` to
+the values fixed by the matching zone entry.
+
+`Slave` zones are only accepted when the zone entry sets `masters` (IP
+addresses). The configured servers are used instead of any `masters` in the
+request, so a request cannot point a zone at an untrusted upstream:
+
+```yaml
+zones:
+  - name: "secondary.example.com."
+    kind: "Slave"
+    masters: ["192.0.2.1"]
+    admin: true
+```
 
 ## Environment variables
 
