@@ -32,6 +32,8 @@ class ProxyConfigZone(BaseModel):
     `cryptokeys` enables management of DNSSEC.
     `read_only` controls write permissions for this specific zone.
     `kind`, `account` and `catalog` filter zones by their PowerDNS attributes.
+    `masters` is the list of upstream master servers for a zone that is created
+    or replaced with `kind: Slave`; if it is empty, `Slave` zones are rejected.
     """
 
     name: str = ""
@@ -48,6 +50,7 @@ class ProxyConfigZone(BaseModel):
     kind: str = ""
     account: str = ""
     catalog: str = ""
+    masters: list[str] = []
 
     @model_validator(mode="after")
     def name_or_attr_filter_defined(self):
