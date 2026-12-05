@@ -7,6 +7,7 @@ from powerdns_api_proxy.utils import (
     check_subzone,
     check_zone_in_regex,
     check_zones_equal,
+    decode_zone_id,
 )
 from tests.fixtures import FIXTURES_DIR
 
@@ -148,3 +149,23 @@ def test_check_path_param_safe_true(value):
 )
 def test_check_path_param_safe_false(value):
     assert not check_path_param_safe(value)
+
+
+@pytest.mark.parametrize(
+    "zone_id, expected",
+    [
+        # no escapes, unchanged
+        ("example.com.", "example.com."),
+        ("münchen.example.de.", "münchen.example.de."),
+        # PowerDNS escapes, decoded to the name they denote
+        ("example=2Ecom.", "example.com."),
+        ("=2F.com.", "/.com."),
+        ("=5Facme.example.com.", "_acme.example.com."),
+        ("=C3=BC.example.de.", "ü.example.de."),
+        ("=2A.example.com.", "*.example.com."),
+        # undecodable byte becomes U+FFFD, which never matches a name
+        ("=FF.example.com.", "\ufffd.example.com."),
+    ],
+)
+def test_decode_zone_id(zone_id, expected):
+    assert decode_zone_id(zone_id) == expected

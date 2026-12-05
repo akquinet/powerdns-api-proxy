@@ -1,4 +1,5 @@
 import re
+from urllib.parse import unquote
 
 SENSITIVE_PATH_SEGMENTS = {"cryptokeys", "tsigkeys"}
 
@@ -30,6 +31,23 @@ def check_path_param_safe(value: str) -> bool:
     if value in ("", ".", ".."):
         return False
     return SAFE_PATH_PARAM_PATTERN.fullmatch(value) is not None
+
+
+def decode_zone_id(zone_id: str) -> str:
+    """Decodes the PowerDNS "=XX" escapes of a zone id into the name it denotes.
+
+    PowerDNS's apiZoneIdToName (ws-api.cc) turns "=XX" (uppercase hex) into the
+    raw byte, so "example=2Ecom" and "example.com" address the same zone
+    upstream but are different strings to a raw-string matcher. Permission
+    checks must run on the name PowerDNS sees, otherwise an encoded id can slip
+    past a restrictive named entry and fall through to a broader one.
+
+    Mapping "=" to "%" and reusing urllib's percent-decoder gives the same
+    bytes and the same UTF-8 handling. Callers must have validated the id with
+    check_path_param_safe first, so every "=" is followed by two hex digits.
+    Undecodable bytes become U+FFFD, which never matches a configured name.
+    """
+    return unquote(zone_id.replace("=", "%"))
 
 
 def check_subzone(zone: str, main_zone: str) -> bool:
