@@ -31,6 +31,11 @@ tools through `uv run` (or the Makefile) so they use the locked environment.
   the kwarg at runtime but its type stubs don't, so mypy needs the suppression.
 - LOG_LEVEL defaults to DEBUG and LOG_FILE defaults to a `log` file; set
   LOG_FILE=false when running local copies to avoid writing log files.
+- `docs/architecture.svg` is generated, not hand-drawn: its source is the
+  Archify spec in `docs/architecture.json`. To change the diagram, edit that
+  JSON and re-export with the [Archify](https://github.com/tt-a1i/archify)
+  skill (`archify finalize` then `export-svg.mjs` with the `light` theme);
+  do not edit the SVG directly.
 
 ## Conventions
 

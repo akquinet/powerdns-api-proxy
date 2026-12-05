@@ -1,0 +1,420 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "PowerDNS API Proxy",
+    "subtitle": "How a request flows and what a token may touch",
+    "locale": "en",
+    "output": ".archify/powerdns-api-proxy-architecture.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/akquinet/powerdns-api-proxy.git",
+      "provider": "github",
+      "revision": "c403232d696aacb2383e921df1ed3bf3a20657ae"
+    }
+  },
+  "components": [
+    {
+      "id": "clients",
+      "type": "external",
+      "label": "API Clients",
+      "sublabel": "certbot, scripts",
+      "tag": "X-API-Key header",
+      "icon": "person",
+      "pos": [
+        30,
+        60
+      ],
+      "size": [
+        170,
+        90
+      ],
+      "sources": [
+        {
+          "path": "README.md",
+          "line": 1,
+          "end_line": 10
+        }
+      ]
+    },
+    {
+      "id": "middleware",
+      "type": "backend",
+      "label": "AuditMiddleware",
+      "sublabel": "logs every request",
+      "tag": "middleware.py",
+      "pos": [
+        260,
+        60
+      ],
+      "size": [
+        170,
+        90
+      ],
+      "sources": [
+        {
+          "path": "powerdns_api_proxy/middleware.py",
+          "line": 15,
+          "end_line": 32
+        }
+      ]
+    },
+    {
+      "id": "app",
+      "type": "backend",
+      "label": "FastAPI Proxy",
+      "sublabel": "/api/v1 routes",
+      "tag": "proxy.py",
+      "pos": [
+        490,
+        60
+      ],
+      "size": [
+        170,
+        90
+      ],
+      "sources": [
+        {
+          "path": "powerdns_api_proxy/proxy.py",
+          "line": 156,
+          "end_line": 189
+        },
+        {
+          "path": "powerdns_api_proxy/__main__.py",
+          "line": 19,
+          "end_line": 27
+        }
+      ]
+    },
+    {
+      "id": "perm_check",
+      "type": "security",
+      "label": "Permission check",
+      "sublabel": "zone, record, rights",
+      "tag": "resolve_zone_entry",
+      "icon": "decision",
+      "pos": [
+        720,
+        60
+      ],
+      "size": [
+        170,
+        90
+      ],
+      "sources": [
+        {
+          "path": "powerdns_api_proxy/proxy.py",
+          "line": 192,
+          "end_line": 220
+        },
+        {
+          "path": "powerdns_api_proxy/models.py",
+          "line": 172,
+          "end_line": 229
+        }
+      ]
+    },
+    {
+      "id": "pdns",
+      "type": "backend",
+      "label": "PDNSConnector",
+      "sublabel": "aiohttp client",
+      "tag": "pdns.py",
+      "pos": [
+        1005,
+        60
+      ],
+      "size": [
+        170,
+        90
+      ],
+      "sources": [
+        {
+          "path": "powerdns_api_proxy/pdns.py",
+          "line": 85,
+          "end_line": 128
+        }
+      ]
+    },
+    {
+      "id": "pdns_api",
+      "type": "external",
+      "label": "PowerDNS API",
+      "sublabel": "authoritative server",
+      "pos": [
+        1235,
+        60
+      ],
+      "size": [
+        170,
+        90
+      ],
+      "sources": [
+        {
+          "path": "powerdns_api_proxy/proxy.py",
+          "line": 76,
+          "end_line": 78
+        }
+      ]
+    },
+    {
+      "id": "config_file",
+      "type": "database",
+      "label": "config.yaml",
+      "sublabel": "loaded at startup",
+      "tag": "PROXY_CONFIG_PATH",
+      "pos": [
+        30,
+        290
+      ],
+      "size": [
+        190,
+        90
+      ],
+      "sources": [
+        {
+          "path": "powerdns_api_proxy/config.py",
+          "line": 31,
+          "end_line": 44
+        },
+        {
+          "path": "config-example.yml",
+          "line": 1,
+          "end_line": 10
+        }
+      ]
+    },
+    {
+      "id": "environment",
+      "type": "security",
+      "label": "Environment",
+      "sublabel": "one per client token",
+      "tag": "token_sha512",
+      "pos": [
+        280,
+        290
+      ],
+      "size": [
+        190,
+        90
+      ],
+      "sources": [
+        {
+          "path": "powerdns_api_proxy/models.py",
+          "line": 124,
+          "end_line": 135
+        },
+        {
+          "path": "powerdns_api_proxy/config.py",
+          "line": 92,
+          "end_line": 108
+        }
+      ]
+    },
+    {
+      "id": "zone_match",
+      "type": "security",
+      "label": "Zone matching",
+      "sublabel": "name, regex or sub-zones",
+      "tag": "kind/account/catalog",
+      "pos": [
+        530,
+        290
+      ],
+      "size": [
+        190,
+        90
+      ],
+      "sources": [
+        {
+          "path": "powerdns_api_proxy/models.py",
+          "line": 172,
+          "end_line": 229
+        },
+        {
+          "path": "powerdns_api_proxy/proxy.py",
+          "line": 192,
+          "end_line": 220
+        }
+      ]
+    },
+    {
+      "id": "zone_rights",
+      "type": "security",
+      "label": "Record & zone rights",
+      "sublabel": "records, regexes, ACME",
+      "tag": "admin, read_only, cryptokeys",
+      "pos": [
+        780,
+        290
+      ],
+      "size": [
+        190,
+        90
+      ],
+      "sources": [
+        {
+          "path": "powerdns_api_proxy/models.py",
+          "line": 21,
+          "end_line": 53
+        },
+        {
+          "path": "powerdns_api_proxy/config.py",
+          "line": 166,
+          "end_line": 206
+        },
+        {
+          "path": "powerdns_api_proxy/config.py",
+          "line": 221,
+          "end_line": 231
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "PowerDNS API Proxy process",
+      "wraps": [
+        "middleware",
+        "app",
+        "perm_check",
+        "pdns"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "clients-to-middleware",
+      "from": "clients",
+      "to": "middleware",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "middleware-to-app",
+      "from": "middleware",
+      "to": "app",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "app-to-perm",
+      "from": "app",
+      "to": "perm_check",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "perm-to-pdns",
+      "from": "perm_check",
+      "to": "pdns",
+      "label": "only if matches",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "pdns-to-upstream",
+      "from": "pdns",
+      "to": "pdns_api",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "app-to-environment",
+      "from": "app",
+      "to": "environment",
+      "label": "token -> environment",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "via": [
+        [
+          575,
+          205
+        ],
+        [
+          375,
+          205
+        ]
+      ]
+    },
+    {
+      "id": "perm-to-zone-match",
+      "from": "perm_check",
+      "to": "zone_match",
+      "label": "consults rules",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "via": [
+        [
+          805,
+          245
+        ],
+        [
+          625,
+          245
+        ]
+      ]
+    },
+    {
+      "id": "config-to-environment",
+      "from": "config_file",
+      "to": "environment",
+      "label": "defines",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "environment-to-zone-match",
+      "from": "environment",
+      "to": "zone_match",
+      "label": "zones[]",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "zone-match-to-rights",
+      "from": "zone_match",
+      "to": "zone_rights",
+      "fromSide": "right",
+      "toSide": "left"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Request journey",
+      "items": [
+        "X-API-Key must SHA-512-match an environment, else 401",
+        "server_id must be localhost; path params are validated",
+        "Zone must match a config entry by name or attributes, else 403",
+        "Operation checked: admin, read_only, records, cryptokeys, globals",
+        "Allowed calls go upstream with the server-wide token"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Zone filters",
+      "items": [
+        "Exact name, regex name, or sub-zones inherit permissions",
+        "kind / account / catalog match PowerDNS zone attributes",
+        "records or regex_records list allowed RRsets, else all_records",
+        "services.acme permits _acme-challenge for certbot",
+        "admin allows create/delete, cryptokeys allows DNSSEC"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Environment switches",
+      "items": [
+        "global_read_only makes every zone readable, no writes",
+        "global_search, tsigkeys, config and statistics gate server-wide APIs",
+        "metrics_proxy exposes Prometheus metrics via Basic auth"
+      ]
+    }
+  ]
+}

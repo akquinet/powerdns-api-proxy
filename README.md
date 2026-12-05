@@ -83,11 +83,7 @@ curl -H "X-API-Key: $token" \
 
 ## How it works
 
-```mermaid
-flowchart LR
-    client[Client] -->|own token, X-API-Key| proxy["Proxy<br/>per-env permissions"]
-    proxy -->|pdns_api_token| pdns[PowerDNS API]
-```
+![PowerDNS API Proxy architecture](docs/architecture.svg)
 
 Each client sends its own token; the proxy maps it to an environment, checks
 zone and record permissions, then forwards allowed requests to the PowerDNS
