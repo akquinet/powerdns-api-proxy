@@ -57,7 +57,7 @@ from powerdns_api_proxy.models import (
     ResponseZoneAllowed,
 )
 from powerdns_api_proxy.pdns import PDNSConnector, handle_pdns_response
-from powerdns_api_proxy.utils import check_path_param_safe
+from powerdns_api_proxy.utils import check_path_param_safe, decode_zone_id
 
 if os.getenv("SENTRY_DSN"):
     import sentry_sdk
@@ -200,10 +200,14 @@ async def resolve_zone_entry(
 
     The zone id is validated before it is interpolated into the upstream URL,
     so a caller cannot make the proxy request a different PowerDNS resource.
+    Config matching runs on the decoded zone name, because PowerDNS derives
+    the name from the id (see decode_zone_id); the upstream URL keeps the
+    original id so the request still targets the zone the client asked for.
     """
     if not check_path_param_safe(zone_id):
         raise InvalidPathParameterException("zone_id")
-    named, attr_only = environment.get_zone_candidates(zone_id)
+    zone_name = decode_zone_id(zone_id)
+    named, attr_only = environment.get_zone_candidates(zone_name)
     if not named and not attr_only:
         return None
     if named and not named[0].has_attribute_filter:
@@ -217,7 +221,7 @@ async def resolve_zone_entry(
     if not isinstance(pdns_response.data, dict):
         logger.error(f"We expected powerdns to return json: {pdns_response.data}")
         raise UpstreamException()
-    return environment.get_zone_entry(zone_id, pdns_response.data)
+    return environment.get_zone_entry(zone_name, pdns_response.data)
 
 
 async def enforce_zone_attr_filters(

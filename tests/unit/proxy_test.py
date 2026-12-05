@@ -316,6 +316,42 @@ def test_notify_rectify_rejected_for_read_only_zone(path, fixture_patch_pdns):
     assert answer.json()["error"] == ZoneReadOnlyException().detail
 
 
+def test_patch_encoded_zone_id_hits_named_read_only_entry():
+    """PowerDNS decodes =XX escapes in zone ids, so the encoded id must be
+    governed by the same config entry as the plain name, not fall through to a
+    broader attribute-only entry."""
+    payload = {
+        "rrsets": [
+            {
+                "name": "example.com.",
+                "type": "TXT",
+                "changetype": "REPLACE",
+                "ttl": 3600,
+                "records": [{"content": "test", "disabled": False}],
+                "comments": [],
+            }
+        ]
+    }
+    config = _config(
+        ProxyConfigZone(name="example.com.", read_only=True),
+        ProxyConfigZone(kind="Native"),
+    )
+    with (
+        patch("powerdns_api_proxy.proxy.config", config),
+        patch("powerdns_api_proxy.config.load_config", return_value=config),
+        patch("powerdns_api_proxy.proxy.pdns", new_callable=AsyncMock) as pdns_call,
+    ):
+        answer = client.patch(
+            "/api/v1/servers/localhost/zones/example=2Ecom.",
+            headers={"X-API-Key": dummy_proxy_environment_token},
+            json=payload,
+        )
+    assert answer.status_code == 403
+    assert answer.json()["error"] == "RRSET update not allowed with read only token"
+    pdns_call.patch.assert_not_awaited()
+    pdns_call.get.assert_not_awaited()
+
+
 @pytest.mark.parametrize(
     "path",
     [
