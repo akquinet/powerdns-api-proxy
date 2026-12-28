@@ -9,7 +9,7 @@ dependencies = [
     "aiohttp==3.14.5",
     "fastapi==0.162.0",
     "httpx",
-    "prometheus-fastapi-instrumentator==8.1.0",
+    "prometheus-fastapi-instrumentator==8.1.1",
     "pyyaml==6.0.3",
     "sentry-sdk[fastapi]==2.75.0",
     "uvicorn==0.54.0",
